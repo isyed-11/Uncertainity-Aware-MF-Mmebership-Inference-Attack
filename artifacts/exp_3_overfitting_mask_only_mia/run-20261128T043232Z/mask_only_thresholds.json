@@ -1,0 +1,30 @@
+{
+  "MAR": {
+    "accuracy_threshold": 0.5051241400960012,
+    "low_fpr_threshold": 0.7143891465607517
+  },
+  "WKHP": {
+    "accuracy_threshold": 0.5083367210805483,
+    "low_fpr_threshold": 0.720694376453486
+  },
+  "MAR+COW": {
+    "accuracy_threshold": 0.504371597476418,
+    "low_fpr_threshold": 0.715425939228226
+  },
+  "COW+SEX": {
+    "accuracy_threshold": 0.5147372055457351,
+    "low_fpr_threshold": 0.7119948658510951
+  },
+  "MAR+WKHP+SEX": {
+    "accuracy_threshold": 0.4846557713599607,
+    "low_fpr_threshold": 0.7177309941120344
+  },
+  "WKHP+COW+SEX": {
+    "accuracy_threshold": 0.46276941473718447,
+    "low_fpr_threshold": 0.7119948658510951
+  },
+  "MAR+WKHP+COW+SEX": {
+    "accuracy_threshold": 0.4937499332965559,
+    "low_fpr_threshold": 0.7181732250796965
+  }
+}

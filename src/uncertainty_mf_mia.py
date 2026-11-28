@@ -29,7 +29,11 @@ class ConditionalDonorChain:
     not claimed to provide calibrated posterior uncertainty.
     """
 
-    def __init__(self, hidden, *, seed=42, n_estimators=100):
+    def __init__(self, hidden, *, seed=42, n_estimators=100, feature_columns=None):
+        from .core_data import CORE_FEATURES
+        self.feature_columns = list(EXPANDED_FEATURES if feature_columns is None else feature_columns)
+        if self.feature_columns not in (EXPANDED_FEATURES, CORE_FEATURES):
+            raise ValueError('Use the declared expanded or core predictor schema.')
         self.hidden = list(hidden)
         self.seed = seed
         self.n_estimators = n_estimators
@@ -38,7 +42,7 @@ class ConditionalDonorChain:
             raise ValueError('Use distinct supported stable-code mask fields.')
 
     def fit(self, auxiliary):
-        visible = [c for c in EXPANDED_FEATURES if c not in self.hidden]
+        visible = [c for c in getattr(self, 'feature_columns', EXPANDED_FEATURES) if c not in self.hidden]
         self.stages = []
         for offset, field in enumerate(self.hidden):
             started = time.monotonic()
@@ -101,7 +105,8 @@ class ConditionalDonorChain:
         if not hasattr(self, 'stages'):
             raise ValueError('Fit reconstruction on auxiliary data first.')
         # Drop all hidden values before any stage; never condition on true labels.
-        completed = frame[EXPANDED_FEATURES].drop(columns=self.hidden).copy()
+        feature_columns = getattr(self, 'feature_columns', EXPANDED_FEATURES)
+        completed = frame[feature_columns].drop(columns=self.hidden).copy()
         rng = np.random.default_rng(seed)
         for stage_index, stage in enumerate(self.stages):
             field, columns, transform, model, donors = stage[:5]
@@ -120,7 +125,7 @@ class ConditionalDonorChain:
                     sampled = rng.choice(donors[tree][int(leaf)], size=len(selected))
                     values[selected] = sampled if donor_values is None else donor_values[sampled]
             completed[field] = values
-        return completed[EXPANDED_FEATURES]
+        return completed[feature_columns]
 
 
 def auxiliary_roles(auxiliary, attack_result, *, seed=42):
@@ -167,10 +172,11 @@ def completion_scores(query, candidates, reconstructor, base_classifier, *, k,
 
     cached = [None] * k
     paths, signatures = [], []
+    feature_columns = list(getattr(reconstructor, 'feature_columns', EXPANDED_FEATURES))
     if checkpoint_dir is not None:
         if context_signature is None or not hasattr(reconstructor, 'checkpoint_signature_'):
             raise ValueError('Resumable scoring requires fitted-oracle and reconstruction signatures.')
-        visible = candidates[EXPANDED_FEATURES + ['income_gt_50k']].drop(columns=reconstructor.hidden)
+        visible = candidates[feature_columns + ['income_gt_50k']].drop(columns=reconstructor.hidden)
         source_dir = Path(__file__).parent
         feature_code = [(source_dir / name).read_bytes()
                         for name in ['paper_attack_features.py', 'shadow_models.py']]
@@ -183,7 +189,7 @@ def completion_scores(query, candidates, reconstructor, base_classifier, *, k,
         paths = [Path(checkpoint_dir) / f'score_draw_{draw + 1:03d}.joblib' for draw in range(k)]
         cached = [load_verified(path, signature) for path, signature in zip(paths, signatures)]
     missing = [draw for draw, value in enumerate(cached) if value is None]
-    generated = reconstructor.iter_samples(candidates[EXPANDED_FEATURES],
+    generated = reconstructor.iter_samples(candidates[feature_columns],
         seeds=[seed + draw for draw in missing])
     scores, audits = [], []
     for draw in range(k):

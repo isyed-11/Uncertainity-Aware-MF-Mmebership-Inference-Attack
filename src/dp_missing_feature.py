@@ -15,7 +15,8 @@ def score_missing_feature_target(query, mia_partitions, auxiliary, masks,
                                 reconstructors, aggregators, attack_result, *,
                                 k, reconstruction_seed, pfv_seed, walk_config,
                                 numeric_protocol, progress=None,
-                                checkpoint_dir=None, context_signature=None):
+                                checkpoint_dir=None, context_signature=None,
+                                feature_columns=None):
     """Apply PFV and four fixed conditional controls to identical target IDs.
 
     No target membership labels enter completion, feature extraction, fitting or
@@ -38,7 +39,14 @@ def score_missing_feature_target(query, mia_partitions, auxiliary, masks,
         raise ValueError('Member/nonmember IDs must be unique and disjoint.')
     # Only predictors and the separately known income class enter completion.
     # Ignore any membership annotations attached by an external caller.
-    candidates = candidates[EXPANDED_FEATURES + ['income_gt_50k']].copy()
+    from .core_data import CORE_FEATURES
+    columns = list(EXPANDED_FEATURES if feature_columns is None else feature_columns)
+    if columns not in (EXPANDED_FEATURES, CORE_FEATURES):
+        raise ValueError('Use the declared expanded or core predictor schema.')
+    if any(list(getattr(model, 'feature_columns', EXPANDED_FEATURES)) != columns
+           for model in reconstructors.values()):
+        raise ValueError('Target scoring and reconstruction predictor schemas must match.')
+    candidates = candidates[columns + ['income_gt_50k']].copy()
     if set(candidates.index) & set(auxiliary.index):
         raise ValueError('Target candidate and auxiliary record IDs must be disjoint.')
     member_ids = set(members.index)
@@ -53,7 +61,7 @@ def score_missing_feature_target(query, mia_partitions, auxiliary, masks,
         from .dp_mf_checkpoints import CheckpointStore
         from .uncertainty_checkpoints import frame_signature
         signature = joblib.hash((context_signature, frame_signature(candidates),
-            frame_signature(auxiliary[EXPANDED_FEATURES]), sorted(member_ids), masks,
+            frame_signature(auxiliary[columns]), sorted(member_ids), masks,
             attack_result['classifier'], attack_result['accuracy_threshold'], attack_result['low_fpr_threshold'],
             aggregators, [getattr(r, 'checkpoint_signature_', None) for r in reconstructors.values()],
             k, reconstruction_seed, pfv_seed, walk_config, numeric_protocol))
@@ -66,7 +74,7 @@ def score_missing_feature_target(query, mia_partitions, auxiliary, masks,
         if progress:
             progress(f'{mask_name}: PFV single completion')
         def pfv_result():
-            completed = complete_pfv(candidates[EXPANDED_FEATURES], auxiliary[EXPANDED_FEATURES],
+            completed = complete_pfv(candidates[columns], auxiliary[columns],
                                      hidden, seed=pfv_seed).loc[pfv_order]
             pfv_features, audit = extract_paper_features(query, completed,
                 candidates.loc[pfv_order, 'income_gt_50k'].to_numpy(),

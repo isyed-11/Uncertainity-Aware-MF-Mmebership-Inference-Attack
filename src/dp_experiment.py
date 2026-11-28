@@ -43,19 +43,27 @@ def check_partition_ids(partitions, public_preprocessing):
                 raise ValueError(f'Overlapping record IDs: {name} / {other}')
 
 
-def prepare_public_preprocessing(public_preprocessing, partitions):
+def prepare_public_preprocessing(public_preprocessing, partitions, *, feature_columns=None):
     """Learn medians, scaling, missing indicators and vocabulary on public data.
 
     All target variants share this exact fitted representation. No target row
     updates its statistics, vocabulary, dimension or missing-indicator selection.
+    The default retains 48 fields; the core-nine study opts in explicitly.
     """
     check_partition_ids(partitions, public_preprocessing)
-    preprocessor = build_expanded_preprocessor()
-    preprocessor.fit(public_preprocessing[EXPANDED_FEATURES])
+    from .core_data import CORE_FEATURES, build_core_preprocessor
+    columns = list(EXPANDED_FEATURES if feature_columns is None else feature_columns)
+    if columns == EXPANDED_FEATURES:
+        preprocessor = build_expanded_preprocessor()
+    elif columns == CORE_FEATURES:
+        preprocessor = build_core_preprocessor()
+    else:
+        raise ValueError('Use the declared expanded or core predictor schema.')
+    preprocessor.fit(public_preprocessing[columns])
     arrays = {}
     for name, frame in partitions.items():
         values = sparse.csr_matrix(
-            preprocessor.transform(frame[EXPANDED_FEATURES]), dtype=np.float32)
+            preprocessor.transform(frame[columns]), dtype=np.float32)
         if not np.isfinite(values.data).all():
             raise ValueError(f'Non-finite encoded inputs in {name}.')
         arrays[name] = dict(X=values, y=frame[TARGET].to_numpy(dtype=np.int64, copy=True),

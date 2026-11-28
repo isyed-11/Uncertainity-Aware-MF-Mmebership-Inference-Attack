@@ -178,7 +178,7 @@ def collect_shadow_paper_features(results, adult, *, per_class=2000, config=None
         candidates = pd.concat(selected).sample(frac=1, random_state=seed)
         schema = result.get('schema', 'adult')
         columns = list(result['preprocessor'].feature_names_in_)
-        query = make_probability_oracle(result['model'], result['preprocessor'], schema='acs' if schema == 'expanded_acs' else schema)
+        query = make_probability_oracle(result['model'], result['preprocessor'], schema='acs' if schema in ('expanded_acs', 'core_acs') else schema)
         features, audit = extract_paper_features(query, candidates[columns],
             candidates['income_gt_50k'].to_numpy(), config=config, include_blind_walk=include_blind_walk,
             numeric_protocol=numeric_protocol)

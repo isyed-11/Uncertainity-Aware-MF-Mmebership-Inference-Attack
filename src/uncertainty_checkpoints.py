@@ -60,9 +60,12 @@ def load_verified(path, signature):
     return saved['value']
 
 
-def cached_reconstructor(training, hidden, *, seed, directory, n_estimators=100):
+def cached_reconstructor(training, hidden, *, seed, directory, n_estimators=100,
+                         feature_columns=None):
     """Save a fitted model immediately, before starting its reconstruction audit."""
-    signature = joblib.hash(dict(data=frame_signature(training[EXPANDED_FEATURES]),
+    template = ConditionalDonorChain(hidden, seed=seed, n_estimators=n_estimators,
+                                    feature_columns=feature_columns)
+    signature = joblib.hash(dict(data=frame_signature(training[template.feature_columns]),
         hidden=list(hidden), seed=seed, trees=n_estimators,
         code=inspect.getsource(ConditionalDonorChain),
         versions=(sklearn.__version__, np.__version__, pd.__version__)))
@@ -70,7 +73,7 @@ def cached_reconstructor(training, hidden, *, seed, directory, n_estimators=100)
     model = load_verified(path, signature)
     if model is None:
         print(f'  No verified checkpoint: fitting {"+".join(hidden)}', flush=True)
-        model = ConditionalDonorChain(hidden, seed=seed, n_estimators=n_estimators).fit(training)
+        model = template.fit(training)
         model.checkpoint_signature_ = signature
         atomic_save(path, signature, model)
         print('  Fitted reconstruction checkpoint saved before audit.', flush=True)

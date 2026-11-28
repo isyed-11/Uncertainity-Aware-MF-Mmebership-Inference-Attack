@@ -155,12 +155,16 @@ def train_shadow_model(adult, algorithm, *, seed=42, parameters=None, schema='ad
         from .expanded_data import EXPANDED_FEATURES, build_expanded_preprocessor
         feature_columns = EXPANDED_FEATURES
         preprocessor = build_expanded_preprocessor()
+    elif schema == 'core_acs':
+        from .core_data import CORE_FEATURES, build_core_preprocessor
+        feature_columns = CORE_FEATURES
+        preprocessor = build_core_preprocessor()
     elif schema == 'acs':
         from .data import FEATURES as acs_features, build_preprocessor
         feature_columns = acs_features
         preprocessor = build_preprocessor()
     else:
-        raise ValueError('schema must be adult or acs.')
+        raise ValueError('schema must be adult, acs, expanded_acs or core_acs.')
     if partitions is None:
         partitions = split_shadow_data(adult, seed=seed)
     else:
