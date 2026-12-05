@@ -9,3 +9,4 @@ scripts/__pycache__/
 scripts
 .codex_tmp_pdf/pypdf
 .codex_tmp_pdf/pypdf-7.1.0.dist-info
+/artifacts/

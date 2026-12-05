@@ -1,8 +1,0 @@
-{
-  "started_utc": "2026-11-28T12:36:38.679056+00:00",
-  "finished_utc": "2026-11-28T13:23:21.696507+00:00",
-  "total_seconds": 2803.0149999999994,
-  "target_training_seconds": 408.9690000000046,
-  "auxiliary_mask_scoring_seconds": 525.8440000000046,
-  "target_mask_scoring_seconds": 125.67200000000594
-}
